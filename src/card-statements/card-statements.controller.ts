@@ -96,7 +96,7 @@ export class CardStatementsController {
 
   @Post(":id/process")
   @ApiOperation({
-    summary: "Process or retry a Banamex or RappiCard statement",
+    summary: "Process or retry a Banamex, RappiCard, BBVA or Plata statement",
   })
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   process(
