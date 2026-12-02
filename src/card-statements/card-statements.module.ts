@@ -8,6 +8,7 @@ import { CardStatementProcessorService } from "./card-statement-processor.servic
 import { PdfTextExtractor } from "./extractors/pdf-text.extractor";
 import { BanamexStatementParser } from "./parsers/banamex/banamex-statement.parser";
 import { BbvaStatementParser } from "./parsers/bbva/bbva-statement.parser";
+import { PlataStatementParser } from "./parsers/plata/plata-statement.parser";
 import { RappiCardStatementParser } from "./parsers/rappicard/rappicard-statement.parser";
 import { StatementPaymentsController } from "./statement-payments.controller";
 import { StatementPaymentsService } from "./statement-payments.service";
@@ -23,6 +24,7 @@ import { StatementPaymentsService } from "./statement-payments.service";
     BanamexStatementParser,
     RappiCardStatementParser,
     BbvaStatementParser,
+    PlataStatementParser,
     StatementPaymentsService,
   ],
   exports: [CardStatementsService, StatementPaymentsService],
