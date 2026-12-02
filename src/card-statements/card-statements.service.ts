@@ -699,11 +699,8 @@ export class CardStatementsService {
           row.decision === StatementRowDecision.INFO_ONLY &&
           Boolean(row.matchedExpenseId),
       );
-      if (candidates.length === 0 && matchedRows.length === 0) {
-        throw new BadRequestException(
-          "At least one statement row must be included as an expense",
-        );
-      }
+      // A fully reviewed statement may have nothing left to create (every
+      // charge is already registered); confirming it still unlocks payments.
 
       await this.assertExpenseCandidates(
         tx,
