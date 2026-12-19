@@ -733,6 +733,48 @@ describe("CardStatementsService", () => {
     });
   });
 
+  it("confirms a statement with zero included or matched expenses", async () => {
+    statementImport.findFirst
+      .mockResolvedValueOnce(
+        baseImport(StatementImportStatus.NEEDS_REVIEW, 2, "object-key"),
+      )
+      .mockResolvedValueOnce({
+        ...baseImport(StatementImportStatus.CONFIRMED, 3, null),
+        reconciliation: { status: StatementReconciliationStatus.PASSED },
+        paymentTargets: [],
+        instruments: [],
+        financingPlans: [],
+        rows: [],
+      });
+    tx.statementImport.updateMany.mockResolvedValue({ count: 1 });
+    tx.statementImport.findUnique.mockResolvedValue({
+      ...baseImport(StatementImportStatus.NEEDS_REVIEW, 3, "object-key"),
+      reconciliation: { status: StatementReconciliationStatus.PASSED },
+      rows: [
+        { id: "row-1", decision: StatementRowDecision.INFO_ONLY },
+        { id: "row-2", decision: StatementRowDecision.EXCLUDE },
+      ],
+    });
+    tx.statementImport.update.mockResolvedValue({});
+    storage.deleteFile.mockResolvedValue(undefined);
+    statementImport.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await service.confirm("user-1", "import-1", { version: 2 });
+
+    expect(tx.expense.createMany).not.toHaveBeenCalled();
+    expect(tx.statementImport.update).toHaveBeenCalledTimes(1);
+    expect(tx.statementImport.update.mock.calls[0]).toMatchObject([
+      { where: { id: "import-1" }, data: { status: "CONFIRMED" } },
+    ]);
+    expect(storage.deleteFile).toHaveBeenCalledWith("object-key");
+    expect(result).toMatchObject({
+      createdExpenseCount: 0,
+      linkedExpenseCount: 0,
+      alreadyConfirmed: false,
+      sourceDeletionPending: false,
+    });
+  });
+
   it("never confirms CFDI rows as expenses", async () => {
     statementImport.findFirst.mockResolvedValue(
       baseImport(StatementImportStatus.NEEDS_REVIEW, 2),
@@ -907,6 +949,32 @@ describe("CardStatementsService", () => {
     expect(result.import.paymentHistory).toEqual(paymentHistory);
     expect(result.deletedExpenseCount).toBe(1);
     expect(prisma.statementPayment).not.toHaveProperty("deleteMany");
+  });
+
+  it("reverts a statement confirmed without created expenses", async () => {
+    statementImport.findFirst
+      .mockResolvedValueOnce(baseImport(StatementImportStatus.CONFIRMED, 3))
+      .mockResolvedValueOnce({
+        ...baseImport(StatementImportStatus.REVERTED, 4),
+        reconciliation: null,
+        paymentTargets: [],
+        payments: [],
+        instruments: [],
+        financingPlans: [],
+        rows: [],
+      });
+    tx.statementImport.updateMany.mockResolvedValue({ count: 1 });
+    tx.statementRow.findMany.mockResolvedValue([{ id: "row-1" }]);
+    tx.expense.deleteMany.mockResolvedValue({ count: 0 });
+    tx.statementImport.update.mockResolvedValue({});
+
+    const result = await service.revert("user-1", "import-1", { version: 3 });
+
+    expect(result).toMatchObject({
+      deletedExpenseCount: 0,
+      unlinkedExpenseCount: 0,
+      alreadyReverted: false,
+    });
   });
 
   describe("matching registered expenses", () => {
